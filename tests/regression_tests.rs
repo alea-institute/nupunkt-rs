@@ -6,66 +6,6 @@ use nupunkt_rs::trainers::PunktTrainer;
 use std::sync::Arc;
 
 #[test]
-fn test_collocation_parity_single_vs_incremental() {
-    // Test that single-pass and incremental training produce the same collocations
-    let test_text = r#"
-    Dr. Smith works at the hospital. Mr. Jones is his patient.
-    The U.S. economy is strong. Fed. regulations apply here.
-    v. Smith is a famous case. Co. executives met today.
-    "#;
-
-    // Single-pass training
-    let mut single_trainer = PunktTrainer::new();
-    single_trainer
-        .load_abbreviations_from_json("data/legal_abbreviations.json")
-        .ok();
-    let single_params = single_trainer.train(test_text, false).unwrap();
-
-    // Incremental training (simulate streaming)
-    let mut incremental_trainer = PunktTrainer::new();
-    incremental_trainer
-        .load_abbreviations_from_json("data/legal_abbreviations.json")
-        .ok();
-
-    // Split text into chunks to simulate streaming
-    let chunks: Vec<&str> = test_text.split('\n').collect();
-    for chunk in chunks {
-        incremental_trainer.train_incremental(chunk, false).unwrap();
-    }
-    let incremental_params = incremental_trainer.finalize_training(false).unwrap();
-
-    // Compare collocation sets - allow some variation due to chunking
-    let single_collocations = &single_params.collocations;
-    let incremental_collocations = &incremental_params.collocations;
-
-    println!("Single-pass collocations: {:?}", single_collocations);
-    println!("Incremental collocations: {:?}", incremental_collocations);
-
-    // Find the differences
-    let missing_in_incremental: Vec<_> = single_collocations
-        .difference(incremental_collocations)
-        .collect();
-    let extra_in_incremental: Vec<_> = incremental_collocations
-        .difference(single_collocations)
-        .collect();
-
-    if !missing_in_incremental.is_empty() {
-        println!("Missing in incremental: {:?}", missing_in_incremental);
-    }
-    if !extra_in_incremental.is_empty() {
-        println!("Extra in incremental: {:?}", extra_in_incremental);
-    }
-
-    // Allow small differences due to edge effects in chunking
-    let diff_count = missing_in_incremental.len() + extra_in_incremental.len();
-    assert!(
-        diff_count <= 2,
-        "Too many differences between single-pass and incremental: {} differences",
-        diff_count
-    );
-}
-
-#[test]
 fn test_provided_abbreviations_protected_from_whitespace() {
     // Test that provided abbreviations are not broken by whitespace
     let mut params = PunktParameters::new();

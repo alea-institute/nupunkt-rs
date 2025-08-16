@@ -4,7 +4,7 @@ use crate::parameters::{PunktParameters, TokenStats};
 use crate::statistics::dunning_log_likelihood;
 use crate::tokenizers::sentence::InferenceConfig;
 use crate::tokens::PunktToken;
-use smallvec::{SmallVec, smallvec};
+use smallvec::{smallvec, SmallVec};
 
 /// Type alias for small factor collections (typically 1-6 elements)
 pub type FactorVec = SmallVec<[DecisionFactor; 4]>;
@@ -211,11 +211,7 @@ impl<'a> SentenceBoundaryDecider<'a> {
     }
 
     /// Evaluate abbreviation evidence
-    fn evaluate_abbreviation(
-        &self,
-        type_no_period: &str,
-        factors: &mut FactorVec,
-    ) -> f64 {
+    fn evaluate_abbreviation(&self, type_no_period: &str, factors: &mut FactorVec) -> f64 {
         let pr = self.config.precision_recall_balance;
 
         // First check if it's in the known abbreviation list
@@ -332,11 +328,7 @@ impl<'a> SentenceBoundaryDecider<'a> {
     }
 
     /// Evaluate capitalization evidence
-    fn evaluate_capitalization(
-        &self,
-        next_token: &PunktToken,
-        factors: &mut FactorVec,
-    ) -> f64 {
+    fn evaluate_capitalization(&self, next_token: &PunktToken, factors: &mut FactorVec) -> f64 {
         let pr = self.config.precision_recall_balance;
 
         if next_token.first_upper() {
@@ -364,11 +356,7 @@ impl<'a> SentenceBoundaryDecider<'a> {
     }
 
     /// Evaluate sentence starter evidence
-    fn evaluate_sentence_starter(
-        &self,
-        next_token: &PunktToken,
-        factors: &mut FactorVec,
-    ) -> f64 {
+    fn evaluate_sentence_starter(&self, next_token: &PunktToken, factors: &mut FactorVec) -> f64 {
         let pr = self.config.precision_recall_balance;
         let next_type = next_token.type_no_sentperiod();
 

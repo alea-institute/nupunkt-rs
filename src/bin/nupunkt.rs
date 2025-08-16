@@ -536,19 +536,16 @@ fn train_command(
     }
 
     if verbose {
-        eprintln!(
-            "Starting streaming training from {} file(s)...",
-            corpus_files.len()
-        );
+        eprintln!("Starting training from {} file(s)...", corpus_files.len());
     }
 
-    // Process all corpus files in streaming fashion
+    // Collect all text from corpus files
     let mut total_chars = 0usize;
-    let mut chunk_buffer = String::with_capacity(1024 * 1024); // 1MB buffer
+    let mut all_text = String::new();
 
     for path in &corpus_files {
         if verbose {
-            eprintln!("Processing: {}", path.display());
+            eprintln!("Reading: {}", path.display());
         }
 
         // Handle JSONL.gz files
@@ -567,42 +564,24 @@ fn train_command(
                 // Try to parse as JSON and extract text field
                 if let Ok(json_val) = serde_json::from_str::<serde_json::Value>(&line) {
                     if let Some(text) = json_val.get("text").and_then(|v| v.as_str()) {
-                        chunk_buffer.push_str(text);
-                        chunk_buffer.push_str("\n\n");
+                        all_text.push_str(text);
+                        all_text.push_str("\n\n");
                         doc_count += 1;
                         total_chars += text.len() + 2;
                     }
                 } else {
                     // If not JSON, treat as plain text
-                    chunk_buffer.push_str(&line);
-                    chunk_buffer.push('\n');
+                    all_text.push_str(&line);
+                    all_text.push('\n');
                     total_chars += line.len() + 1;
                 }
 
-                // Process buffer when it gets large enough
-                if chunk_buffer.len() > 1024 * 1024 {
-                    // 1MB chunks
-                    trainer
-                        .train_incremental(&chunk_buffer, verbose)
-                        .map_err(|e| anyhow::anyhow!("Training failed: {}", e))?;
-
-                    if verbose && doc_count % 1000 == 0 {
-                        eprintln!(
-                            "  Processed {} documents, {} total chars",
-                            doc_count, total_chars
-                        );
-                    }
-
-                    chunk_buffer.clear();
+                if verbose && doc_count % 1000 == 0 {
+                    eprintln!(
+                        "  Read {} documents, {} total chars",
+                        doc_count, total_chars
+                    );
                 }
-            }
-
-            // Process remaining buffer
-            if !chunk_buffer.is_empty() {
-                trainer
-                    .train_incremental(&chunk_buffer, verbose)
-                    .map_err(|e| anyhow::anyhow!("Training failed: {}", e))?;
-                chunk_buffer.clear();
             }
 
             if verbose {
@@ -613,50 +592,26 @@ fn train_command(
                 );
             }
         } else {
-            // Regular text file - read in chunks
-            use std::io::{BufRead, BufReader};
-
-            let file = fs::File::open(path)
-                .with_context(|| format!("Failed to open corpus file: {}", path.display()))?;
-            let reader = BufReader::new(file);
-
-            for line in reader.lines() {
-                let line = line?;
-                chunk_buffer.push_str(&line);
-                chunk_buffer.push('\n');
-                total_chars += line.len() + 1;
-
-                // Process buffer when it gets large enough
-                if chunk_buffer.len() > 1024 * 1024 {
-                    // 1MB chunks
-                    trainer
-                        .train_incremental(&chunk_buffer, verbose)
-                        .map_err(|e| anyhow::anyhow!("Training failed: {}", e))?;
-                    chunk_buffer.clear();
-                }
-            }
-
-            // Process remaining buffer
-            if !chunk_buffer.is_empty() {
-                trainer
-                    .train_incremental(&chunk_buffer, verbose)
-                    .map_err(|e| anyhow::anyhow!("Training failed: {}", e))?;
-                chunk_buffer.clear();
-            }
+            // Regular text file
+            let content = fs::read_to_string(path)
+                .with_context(|| format!("Failed to read corpus file: {}", path.display()))?;
+            total_chars += content.len();
+            all_text.push_str(&content);
+            all_text.push('\n');
         }
     }
 
     if verbose {
         eprintln!(
-            "Processed {} total characters, finalizing model...",
+            "Read {} total characters, starting training...",
             total_chars
         );
     }
 
-    // Finalize training
+    // Train on all collected text
     let mut params = trainer
-        .finalize_training(verbose)
-        .map_err(|e| anyhow::anyhow!("Training finalization failed: {}", e))?;
+        .train(&all_text, verbose)
+        .map_err(|e| anyhow::anyhow!("Training failed: {}", e))?;
 
     // Apply token filtering if enabled (default)
     if !no_filter_tokens {

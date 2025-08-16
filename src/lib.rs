@@ -1,6 +1,6 @@
+use once_cell::sync::Lazy;
 use pyo3::prelude::*;
 use pyo3::wrap_pyfunction;
-use once_cell::sync::Lazy;
 use std::sync::Arc;
 
 pub mod analysis;
@@ -25,10 +25,7 @@ use crate::trainers::PunktTrainer as RustTrainer;
 
 // Cache for the default model to avoid reloading it
 static DEFAULT_MODEL_CACHE: Lazy<Arc<RustSentenceTokenizer>> = Lazy::new(|| {
-    Arc::new(
-        models::create_default_tokenizer()
-            .expect("Failed to load default model")
-    )
+    Arc::new(models::create_default_tokenizer().expect("Failed to load default model"))
 });
 
 /// Python module for nupunkt-rs
@@ -76,12 +73,12 @@ fn sent_tokenize(
         // Use the cached default model instead of creating an empty tokenizer
         (**DEFAULT_MODEL_CACHE).clone()
     };
-    
+
     // Apply precision_recall if provided
     if let Some(pr) = precision_recall {
         tokenizer.set_precision_recall_balance(pr);
     }
-    
+
     Ok(tokenizer.tokenize(text))
 }
 
@@ -99,12 +96,12 @@ fn para_tokenize(
         // Use the cached default model instead of creating an empty tokenizer
         (**DEFAULT_MODEL_CACHE).clone()
     };
-    
+
     // Apply precision_recall if provided
     if let Some(pr) = precision_recall {
         tokenizer.set_precision_recall_balance(pr);
     }
-    
+
     Ok(tokenizer.tokenize_paragraphs(text))
 }
 
@@ -122,12 +119,12 @@ fn para_tokenize_joined(
         // Use the cached default model instead of creating an empty tokenizer
         (**DEFAULT_MODEL_CACHE).clone()
     };
-    
+
     // Apply precision_recall if provided
     if let Some(pr) = precision_recall {
         tokenizer.set_precision_recall_balance(pr);
     }
-    
+
     Ok(tokenizer.tokenize_paragraphs_flat(text))
 }
 

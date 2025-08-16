@@ -61,7 +61,7 @@ pub struct PunktToken {
 
     /// Character position in original text (if known)
     pub char_position: Option<usize>,
-    
+
     /// Byte position in original text (if known)
     pub byte_position: Option<usize>,
 
@@ -126,12 +126,15 @@ impl PunktToken {
         if !tok.is_empty() && tok.chars().all(|c| c.is_ascii_digit()) {
             return "##number##".to_string();
         }
-        
+
         // Fast path for obviously non-numeric tokens
-        if tok.chars().any(|c| c.is_alphabetic() && !c.is_ascii_digit()) {
+        if tok
+            .chars()
+            .any(|c| c.is_alphabetic() && !c.is_ascii_digit())
+        {
             return tok.to_lowercase();
         }
-        
+
         // Use regex for complex number patterns (decimals, negatives, etc.)
         if RE_NUMBER.is_match(tok) {
             "##number##".to_string()

@@ -1,6 +1,6 @@
 [package]
 name = "nupunkt-rs"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "High-performance Rust implementation of nupunkt sentence/paragraph tokenization"
 readme = "README.md"
@@ -14,7 +14,7 @@ name = "nupunkt_rs"
 crate-type = ["cdylib", "rlib"]
 
 [features]
-default = []
+default = ["default-model"]
 default-model = []
 
 [[bin]]

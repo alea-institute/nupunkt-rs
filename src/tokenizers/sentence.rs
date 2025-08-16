@@ -106,7 +106,7 @@ impl PunktSentenceTokenizer {
 
         // Process the entire text to preserve spacing
         let lines: Vec<&str> = text.lines().collect();
-        
+
         // Pre-calculate line byte offsets to avoid O(n²) complexity
         let mut line_byte_offsets = Vec::with_capacity(lines.len());
         let mut cumulative_offset = 0;
@@ -629,7 +629,7 @@ impl PunktSentenceTokenizer {
                 if let Some(token_start) = token.byte_position {
                     let token_end = token_start + token.tok.len();
                     spans.push((start, token_end));
-                    
+
                     // Find the start of the next sentence
                     if i + 1 < annotated.len() {
                         if let Some(next_pos) = annotated[i + 1].byte_position {
@@ -637,7 +637,8 @@ impl PunktSentenceTokenizer {
                         } else {
                             // Fallback: skip whitespace after current token
                             start = token_end;
-                            while start < text.len() && text.as_bytes()[start].is_ascii_whitespace() {
+                            while start < text.len() && text.as_bytes()[start].is_ascii_whitespace()
+                            {
                                 start += 1;
                             }
                         }
@@ -755,7 +756,7 @@ impl SentenceTokenizer for PunktSentenceTokenizer {
                 if let Some(token_start) = token.byte_position {
                     let token_end = token_start + token.tok.len();
                     spans.push((start, token_end));
-                    
+
                     // Find the start of the next sentence
                     if i + 1 < annotated.len() {
                         if let Some(next_pos) = annotated[i + 1].byte_position {
@@ -763,7 +764,8 @@ impl SentenceTokenizer for PunktSentenceTokenizer {
                         } else {
                             // Fallback: skip whitespace after current token
                             start = token_end;
-                            while start < text.len() && text.as_bytes()[start].is_ascii_whitespace() {
+                            while start < text.len() && text.as_bytes()[start].is_ascii_whitespace()
+                            {
                                 start += 1;
                             }
                         }
@@ -1087,7 +1089,11 @@ impl PySentenceTokenizer {
     /// Returns:
     ///     List of paragraphs, where each paragraph is a list of sentences
     #[pyo3(signature = (text, precision_recall_balance=None))]
-    fn tokenize_paragraphs(&self, text: &str, precision_recall_balance: Option<f64>) -> Vec<Vec<String>> {
+    fn tokenize_paragraphs(
+        &self,
+        text: &str,
+        precision_recall_balance: Option<f64>,
+    ) -> Vec<Vec<String>> {
         if let Some(pr_balance) = precision_recall_balance {
             // Create temporary tokenizer with provided balance
             let mut temp_tokenizer = self.inner.clone();
@@ -1109,7 +1115,11 @@ impl PySentenceTokenizer {
     /// Returns:
     ///     List of paragraphs as strings
     #[pyo3(signature = (text, precision_recall_balance=None))]
-    fn tokenize_paragraphs_flat(&self, text: &str, precision_recall_balance: Option<f64>) -> Vec<String> {
+    fn tokenize_paragraphs_flat(
+        &self,
+        text: &str,
+        precision_recall_balance: Option<f64>,
+    ) -> Vec<String> {
         if let Some(pr_balance) = precision_recall_balance {
             // Create temporary tokenizer with provided balance
             let mut temp_tokenizer = self.inner.clone();

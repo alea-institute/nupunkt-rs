@@ -16,8 +16,7 @@ fn test_training_inference_consistency() {
     let training_text = "Dr. Smith works here. Mr. Jones v. the company. Hello world.";
 
     // Train on the text
-    trainer.train(training_text, false).unwrap();
-    let params = Arc::new(trainer.finalize_training(false).unwrap());
+    let params = Arc::new(trainer.train(training_text, false).unwrap());
 
     // Debug: check what abbreviations we have
     println!(
@@ -69,11 +68,9 @@ fn test_training_learns_correct_patterns() {
         "The U.S. dollar strengthened. Trade increased.",
     ];
 
-    for text in &training_texts {
-        trainer.train(text, false).unwrap();
-    }
-
-    let params = Arc::new(trainer.finalize_training(false).unwrap());
+    // Concatenate all training texts
+    let combined_text = training_texts.join(" ");
+    let params = Arc::new(trainer.train(&combined_text, false).unwrap());
 
     // Verify that U.S. is recognized as an abbreviation
     assert!(
@@ -99,8 +96,7 @@ fn test_whitespace_handling_consistency() {
     // Text with various whitespace patterns
     let training_text = "First sentence.\nSecond sentence.\n\nNew paragraph here.";
 
-    trainer.train(training_text, false).unwrap();
-    let params = Arc::new(trainer.finalize_training(false).unwrap());
+    let params = Arc::new(trainer.train(training_text, false).unwrap());
 
     let tokenizer = PunktSentenceTokenizer::from_parameters(params);
     let sentences = tokenizer.tokenize(training_text);

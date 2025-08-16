@@ -20,7 +20,7 @@ Based on the research paper: **[Precise Legal Sentence Boundary Detection for Re
 
 ## Installation
 
-### From PyPI (Coming Soon)
+### From PyPI
 
 ```bash
 # pip

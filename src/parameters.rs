@@ -12,10 +12,10 @@ use std::sync::Arc;
 // Thread-local cache for abbreviation lookups
 // Caches the last 512 abbreviation checks to avoid repeated HashMap lookups
 thread_local! {
-    static ABBREV_CACHE: RefCell<LruCache<String, bool>> = 
+    static ABBREV_CACHE: RefCell<LruCache<String, bool>> =
         RefCell::new(LruCache::new(NonZeroUsize::new(512).unwrap()));
-    
-    static ABBREV_TYPE_CACHE: RefCell<LruCache<String, Option<AbbreviationType>>> = 
+
+    static ABBREV_TYPE_CACHE: RefCell<LruCache<String, Option<AbbreviationType>>> =
         RefCell::new(LruCache::new(NonZeroUsize::new(512).unwrap()));
 }
 
@@ -444,23 +444,23 @@ impl PunktParameters {
     pub fn is_abbreviation(&self, token: &str) -> bool {
         // Normalize to lowercase for case-insensitive matching
         let normalized = token.to_lowercase();
-        
+
         // Try the thread-local cache first
         ABBREV_CACHE.with(|cache| {
             let mut cache = cache.borrow_mut();
-            
+
             // Check if we have a cached result
             if let Some(&cached_result) = cache.get(&normalized) {
                 return cached_result;
             }
-            
+
             // Cache miss - do the actual lookup
             let result = if let Some(frozen) = &self.frozen_abbrev_types {
                 frozen.contains(&normalized)
             } else {
                 self.abbrev_types.contains_key(&normalized)
             };
-            
+
             // Store in cache for next time
             cache.put(normalized, result);
             result
@@ -483,20 +483,20 @@ impl PunktParameters {
     pub fn get_abbreviation_type(&self, token: &str) -> Option<&AbbreviationType> {
         // Normalize to lowercase for case-insensitive matching
         let normalized = token.to_lowercase();
-        
+
         // Note: We can't easily cache references, so we check the cache
         // to see if the key exists, but still return the actual reference
         // This at least saves the normalization step on cache hits
         ABBREV_CACHE.with(|cache| {
             let mut cache = cache.borrow_mut();
-            
+
             // Update cache with whether this abbreviation exists
             if !cache.contains(&normalized) {
                 let exists = self.abbrev_types.contains_key(&normalized);
                 cache.put(normalized.clone(), exists);
             }
         });
-        
+
         self.abbrev_types.get(&normalized)
     }
 
@@ -505,7 +505,7 @@ impl PunktParameters {
         ABBREV_CACHE.with(|cache| cache.borrow_mut().clear());
         ABBREV_TYPE_CACHE.with(|cache| cache.borrow_mut().clear());
     }
-    
+
     /// Check if a pair is a collocation
     #[inline]
     pub fn is_collocation(&self, first: &str, second: &str) -> bool {

@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 /// This test currently FAILS but should pass after implementing provided abbreviations
 #[test]
-#[ignore] // Remove ignore after implementing the fix
 fn test_provided_abbreviations_prevent_bad_learning() {
     // Setup: Create trainer with provided abbreviations
     let mut trainer = PunktTrainer::new();
@@ -66,7 +65,6 @@ fn test_provided_abbreviations_prevent_bad_learning() {
 
 /// Test that provided abbreviations work even at very low precision_recall values
 #[test]
-#[ignore] // Remove after implementing provided abbreviations
 fn test_provided_abbreviations_work_at_all_pr_values() {
     let mut trainer = PunktTrainer::new();
     trainer.add_abbreviations(vec!["v".to_string()]);

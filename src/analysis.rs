@@ -1,7 +1,7 @@
+use crate::decision::FactorVec;
 /// Token analysis and scoring information
 use pyo3::prelude::*;
 use serde::{Deserialize, Serialize};
-use crate::decision::FactorVec;
 
 /// Detailed information about a token's scoring and decision
 #[derive(Debug, Clone, Serialize, Deserialize)]

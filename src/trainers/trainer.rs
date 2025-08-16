@@ -132,140 +132,6 @@ impl PunktTrainer {
         Ok(self.params.clone())
     }
 
-    /// Train incrementally on chunks of text (for streaming)
-    pub fn train_incremental(&mut self, text: &str, verbose: bool) -> Result<()> {
-        // Tokenize the text chunk
-        let tokens = self.word_tokenize_with_context(text);
-
-        if verbose && self.sentbreak_count % 10000 == 0 {
-            println!("Processing... {} sentences so far", self.sentbreak_count);
-        }
-
-        // Collect frequency distributions for this chunk
-        self.collect_frequencies(&tokens, false);
-
-        // Annotate tokens with sentence breaks
-        let annotated = self.annotate_tokens(tokens);
-
-        // Collect orthographic data
-        self.collect_ortho_data(&annotated);
-
-        // Collect data for collocations and starters (but don't finalize yet)
-        for i in 0..annotated.len() {
-            let token = &annotated[i];
-
-            // Track sentence breaks
-            if token.sentbreak {
-                self.sentbreak_count += 1;
-            }
-
-            // Track collocations but avoid spurious learning from abbreviations
-            if i > 0 {
-                let prev = &annotated[i - 1];
-                if prev.period_final && !prev.sentbreak {
-                    // Only learn as collocation if there's evidence OTHER than being an abbreviation
-                    // This prevents spurious collocations from abbreviation-prevented breaks
-                    let has_other_evidence =
-                        token.first_lower() || (prev.parastart && token.first_upper());
-
-                    if has_other_evidence || !prev.abbr {
-                        let prev_type = prev.type_no_period();
-                        let curr_type = token.type_no_sentperiod();
-                        let pair = (prev_type.to_string(), curr_type.to_string());
-                        self.collocation_fdist.add_count(pair, 1);
-                    }
-                }
-            }
-
-            // Track sentence starters
-            if token.sentbreak || token.parastart {
-                let type_no_sentperiod = token.type_no_sentperiod();
-                self.sent_starter_fdist.add(type_no_sentperiod.to_string());
-            }
-        }
-
-        Ok(())
-    }
-
-    /// Finalize training after all chunks have been processed
-    pub fn finalize_training(&mut self, verbose: bool) -> Result<PunktParameters> {
-        use crate::statistics::dunning_log_likelihood;
-
-        // Find abbreviations using scoring
-        self.find_abbreviations(verbose);
-
-        // Process collected collocations using the same CollocationScorer as single-pass
-        let total = self.type_fdist.total();
-        let min_freq = (self.config.min_colloc_rate * total as f64) as usize;
-        let colloc_scorer = crate::statistics::CollocationScorer::new(
-            self.config.collocation_threshold,
-            min_freq.max(1),
-        );
-
-        for ((first, second), count) in self.collocation_fdist.most_common() {
-            // Get token counts, including period variants
-            let first_count =
-                self.type_fdist.get(first) + self.type_fdist.get(&format!("{}.", first));
-            let second_count =
-                self.type_fdist.get(second) + self.type_fdist.get(&format!("{}.", second));
-
-            // Use the same scorer logic as single-pass training
-            if colloc_scorer.is_collocation(first_count, second_count, count, total) {
-                self.params.add_collocation(first, second);
-            }
-        }
-
-        // Process sentence starters with quality filters
-        for (token_type, count) in self.sent_starter_fdist.most_common() {
-            let total = self.type_fdist.total();
-
-            // Filter by minimum rate (not absolute count)
-            let rate = count as f64 / total as f64;
-            if rate < self.config.min_starter_rate {
-                continue;
-            }
-
-            // Quality filter: require alphabetic characters
-            if self.config.require_alpha_starters {
-                if !token_type.chars().any(|c| c.is_alphabetic()) {
-                    continue;
-                }
-
-                // Skip pure punctuation or symbols
-                if token_type.chars().all(|c| !c.is_alphanumeric()) {
-                    continue;
-                }
-
-                // Skip if it's just numbers
-                if token_type.starts_with("##number##") {
-                    continue;
-                }
-            }
-
-            let type_count = self.type_fdist.get(token_type);
-
-            if type_count > 0 && self.sentbreak_count > 0 {
-                let score = dunning_log_likelihood(count + type_count, count, type_count, total);
-
-                if score > self.config.sent_starter_threshold {
-                    self.params.add_sent_starter(token_type);
-                }
-            }
-        }
-
-        // Freeze parameters for inference
-        self.params.freeze();
-
-        if verbose {
-            println!("Training complete!");
-            println!("  Abbreviations: {}", self.params.abbrev_types.len());
-            println!("  Collocations: {}", self.params.collocations.len());
-            println!("  Sentence starters: {}", self.params.sent_starters.len());
-        }
-
-        Ok(self.params.clone())
-    }
-
     /// Tokenize text with paragraph and line context
     fn word_tokenize_with_context(&self, text: &str) -> Vec<PunktToken> {
         let mut tokens = Vec::new();
@@ -284,7 +150,7 @@ impl PunktTrainer {
                 words_with_spacing.iter().enumerate()
             {
                 let mut token = PunktToken::new(word.clone(), parastart, linestart);
-                
+
                 // Store byte position (relative to line, but that's OK for training)
                 token.byte_position = Some(*byte_pos);
 
@@ -798,7 +664,7 @@ mod tests {
 
         // Process text through training pipeline
         let text = "Mr. Smith met Dr. Jones.";
-        trainer.train_incremental(text, false).unwrap();
+        trainer.train(text, false).unwrap();
 
         // Check that provided abbreviations are preserved
         assert!(trainer.params.is_provided_abbreviation("Mr"));
@@ -821,7 +687,7 @@ mod tests {
 
         // Train with text where "Inc." appears
         let text = "Acme Inc.\nNext sentence here.";
-        trainer.train_incremental(text, false).unwrap();
+        trainer.train(text, false).unwrap();
 
         // Should still be provided
         assert!(trainer.params.is_provided_abbreviation("Inc"));
@@ -830,7 +696,7 @@ mod tests {
     #[test]
     fn test_load_abbreviations_marks_as_provided() {
         use std::fs;
-        
+
         let mut trainer = PunktTrainer::new();
 
         // Create temp file with abbreviations
@@ -840,7 +706,9 @@ mod tests {
         fs::write(&temp_path, json).unwrap();
 
         // Load abbreviations
-        let count = trainer.load_abbreviations_from_json(temp_path.to_str().unwrap()).unwrap();
+        let count = trainer
+            .load_abbreviations_from_json(temp_path.to_str().unwrap())
+            .unwrap();
         assert_eq!(count, 4);
 
         // Check they're all marked as provided
@@ -848,7 +716,7 @@ mod tests {
         assert!(trainer.params.is_provided_abbreviation("Dr"));
         assert!(trainer.params.is_provided_abbreviation("v"));
         assert!(trainer.params.is_provided_abbreviation("U.S"));
-        
+
         // Clean up
         let _ = fs::remove_file(&temp_path);
     }
